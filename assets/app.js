@@ -1506,8 +1506,36 @@
     aiToastTimer = setTimeout(() => { if (el) el.classList.remove("show"); }, 1400);
   }
 
+  // ===================== light / dark theme =====================
+  // index.html sets data-theme before the first paint. The button overrides the
+  // system setting; choosing what the system already uses goes back to following it.
+  function wireTheme() {
+    const root = document.documentElement, btn = $("themeBtn");
+    const system = window.matchMedia("(prefers-color-scheme: dark)");
+    const systemTheme = () => (system.matches ? "dark" : "light");
+    const apply = (theme) => {
+      root.dataset.theme = theme;
+      btn.setAttribute("aria-pressed", String(theme === "dark"));
+    };
+    apply(root.dataset.theme || systemTheme());
+    btn.addEventListener("click", () => {
+      const next = root.dataset.theme === "dark" ? "light" : "dark";
+      apply(next);
+      try {
+        if (next === systemTheme()) localStorage.removeItem("theme");
+        else localStorage.setItem("theme", next);
+      } catch (e) {}
+    });
+    system.addEventListener("change", () => {
+      let saved = null;
+      try { saved = localStorage.getItem("theme"); } catch (e) {}
+      if (!saved) apply(systemTheme());
+    });
+  }
+
   // ===================== events =====================
   function wireEvents() {
+    wireTheme();
     // Ask chords: Ctrl+Alt+Enter (or Cmd+Alt+Enter; AltGr+Enter also matches on
     // German keyboards) asks the tutor, and so does holding "d" while pressing
     // Enter — a deliberately unremarkable gesture. Holding "d" in the search box

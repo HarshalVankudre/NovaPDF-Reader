@@ -181,6 +181,20 @@ const cmd = async (page, c) => { await page.fill("#q", c); await page.press("#q"
     check("stealth: brand header hidden, title 'Notizen' not yet visible",
       await page.$eval("body", (b) => b.classList.contains("stealth")) && !(await page.$(".nt-title")));
 
+    const theme = () => page.evaluate(() => document.documentElement.dataset.theme);
+    const startTheme = await theme();
+    await page.click("#themeBtn");
+    const toggled = await theme();
+    await page.reload();
+    await page.waitForSelector("#pageWrap:not([hidden])", { timeout: 30000 });
+    check("dark mode follows the system, toggles, and survives a reload", startTheme === "light" && toggled === "dark" && await theme() === "dark");
+    await page.click("#themeBtn");
+    const themeBecomes = (want) => page.waitForFunction((t) => document.documentElement.dataset.theme === t, want, { timeout: 3000 }).then(() => true, () => false);
+    await page.emulateMedia({ colorScheme: "dark" });
+    const followedDark = await themeBecomes("dark");
+    await page.emulateMedia({ colorScheme: "light" });
+    check("choosing the system's theme goes back to following it", followedDark && await themeBecomes("light"));
+
     // 2. live search + yellow highlights
     await page.fill("#q", "dritte Normalform");
     await page.waitForSelector(".pg-thumb.result.thumb-ready", { timeout: 30000 });

@@ -86,6 +86,10 @@ The app intentionally masquerades as a plain PDF viewer; this is a product requi
 - It is driven from the keyboard: **Ctrl+Alt+Enter** — or holding **d** while pressing **Enter** — asks the tutor; typed `:`-commands in the search box switch state — `:ai` toggles the visible controls, `:new` resets the thread, `:stop` aborts the streaming answer (the partial text stays, marked "abgebrochen") and drops queued questions, `:fast` toggles text-only (no slide images) vs vision. `:admin` opens the hidden model/effort popup, also available with Ctrl+Alt+A; Esc dismisses it before other keyboard actions.
 - Endpoint names (`/q`, `/llm`, `/lec`, `/prefs`) are deliberately neutral.
 
+## Theme
+
+Light and dark share one stylesheet: colours are tokens in `:root`, overridden under `:root[data-theme="dark"]`. An inline script in `index.html` sets `data-theme` before the first paint (saved `theme` in localStorage, otherwise the system setting); the toolbar button in `wireTheme()` overrides it. Slides are never inverted, only dimmed with CSS (`--slide-dim`), so images sent to the tutor are unaffected. Use `--fill` for accent surfaces with white text and `--accent` for lines and icons.
+
 ## Gotchas
 
 - **Yellow highlighting is back, done correctly — don't revert it to a no-op.** The old overlay was removed because it computed absolute-pixel boxes from pdf.js text items that drifted at zoom. The current approach (`getWordBoxes` → `placeHighlights`) computes per-word boxes in **normalized 0..1 page coordinates** and positions them with CSS `%`, so they track the canvas exactly at any zoom or thumbnail size. It runs on both result thumbnails (`.rc-hl`) and the main viewer (`.hl-layer`). Within a text run, words are split and mapped onto the run's true rendered width via canvas `measureText`. If you change rendering, keep boxes normalized and rebuilt per render — do **not** go back to absolute pixels. `mix-blend-mode: multiply` belongs on the layer (`.hl-layer` / `.rc-hl`), not on the boxes: the layer is its own stacking context, so box-level blending paints over the letters.

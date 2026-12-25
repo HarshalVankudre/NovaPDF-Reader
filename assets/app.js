@@ -111,7 +111,7 @@
     try { checkMode = localStorage.getItem("aiCheck") === "1"; } catch (e) {}    // Gegenprüfung OFF unless :check turned it on
     restoreThread(); // one-shot mode: purges any thread an older build left in localStorage
 
-    document.body.classList.add("stealth"); // keep the brand hidden; sidebar stays visible by default
+    document.body.classList.add("stealth"); // also set in index.html so the header never flashes while loading
 
     const q0 = new URLSearchParams(location.search).get("q");
     if (q0) { revealSearch(false); qInput.value = q0; clearBtn.hidden = false; runSearch(); }
@@ -394,9 +394,10 @@
     catch (e) { card.classList.add("thumb-failed"); return; }
     if (!card.isConnected) return;
     // back the card canvas at its displayed size (x DPR), not the full 700px
-    // bitmap — a navigator full of rendered cards stays a fraction of the memory
+    // bitmap — a navigator full of rendered cards stays a fraction of the memory; the 270px
+    // floor keeps narrow-screen thumbnails sharp when the window grows or rotates
     const shown = canvas.clientWidth || (canvas.parentElement && canvas.parentElement.clientWidth) || 0;
-    const w = shown ? Math.min(r.bitmap.width, Math.ceil(shown * Math.min(window.devicePixelRatio || 1, 2))) : r.bitmap.width;
+    const w = shown ? Math.min(r.bitmap.width, Math.ceil(Math.max(shown, 270) * Math.min(window.devicePixelRatio || 1, 2))) : r.bitmap.width;
     canvas.width = w; canvas.height = Math.round(r.bitmap.height * (w / r.bitmap.width));
     canvas.getContext("2d").drawImage(r.bitmap, 0, 0, canvas.width, canvas.height);
     card.classList.add("thumb-ready");
@@ -488,6 +489,7 @@
     const ns = Math.min(8, Math.max(0.2, old * factor));
     if (ns === old) return;
     manualZoom = true;
+    fitBtn.classList.remove("on");
     const r = canvasScroll.getBoundingClientRect();
     const ax = clientX - r.left, ay = clientY - r.top;
     if (zoomAnchor) { zoomAnchor.ratio *= ns / old; zoomAnchor.ax = ax; zoomAnchor.ay = ay; }
@@ -531,7 +533,7 @@
   }
   function updateLectureLabel(num) {
     const L = pageToLecture[num];
-    tbLecture.textContent = L ? L.name + "  ·  Folie " + (num - L.startPage + 1) + "/" + L.pages : "";
+    tbLecture.textContent = L ? (num - L.startPage + 1) + " / " + L.pages : ""; // the select beside it names the lecture
     if (L) lectureSelect.value = L.startPage;
   }
 
@@ -568,7 +570,7 @@
   function renderPageList(entries, cq) {
     examplesEl.hidden = true;
     if (thumbObserver) { thumbObserver.disconnect(); thumbObserver = null; }
-    if (!entries.length) { resultsEl.innerHTML = stateMsg("🔍", "Keine Treffer", "Andere Begriffe versuchen."); return; }
+    if (!entries.length) { resultsEl.innerHTML = stateMsg("?", "Keine Treffer", "Andere Begriffe versuchen."); return; }
     const rich = !!cq;
     if (typeof pdfjsLib !== "undefined" && "IntersectionObserver" in window) {
       thumbObserver = new IntersectionObserver((obsEntries, obs) => {
@@ -576,23 +578,30 @@
           obs.unobserve(e.target);
           renderCardThumb(e.target, +e.target.dataset.page, cq);
         }
-      }, { root: resultsEl, rootMargin: "700px 0px" });
+      }, { root: resultsEl, rootMargin: "700px" });
     }
     const frag = document.createDocumentFragment();
     const cards = [];
     entries.forEach((entry) => {
       const p = typeof entry === "number" ? entry : entry.page;
+      const lecture = pageToLecture[p];
+      if (!rich && lecture && p === lecture.startPage) {
+        const head = document.createElement("div");
+        head.className = "pg-lecture";
+        head.innerHTML = "<span>" + esc(lecture.name) + "</span><span>" + lecture.startPage + "–" + lecture.endPage + "</span>";
+        frag.appendChild(head);
+      }
       const card = document.createElement("button");
       card.className = rich ? "pg-thumb result" : "pg-thumb";
       card.dataset.page = p;
+      card.setAttribute("aria-label", "Folie " + p);
       let html = '<div class="pg-img"><canvas class="rc-canvas"></canvas><div class="rc-hl"></div></div>';
       if (rich) {
-        const L = pageToLecture[p];
         const pct = Math.max(6, Math.round((entry.norm || 0) * 100));
         const snip = engine.highlightHTML(entry.snippet || "", cq);
         html += '<div class="rc-meta"><div class="rc-top">' +
                 '<span class="rc-page">Folie ' + p + '</span>' +
-                '<span class="rc-lecture">' + esc(L ? lectureShort(L) : "") + '</span>' +
+                '<span class="rc-lecture">' + esc(lecture ? lectureShort(lecture) : "") + '</span>' +
                 '<span class="rc-bar"><i style="width:' + pct + '%"></i></span></div>' +
                 '<div class="rc-snippet">' + snip + '</div></div>';
       } else {
@@ -610,7 +619,7 @@
       if (thumbObserver) cards.forEach((c, i) => { if (i >= EAGER) thumbObserver.observe(c); });
       for (let i = 0; i < Math.min(cards.length, EAGER); i++) renderCardThumb(cards[i], +cards[i].dataset.page, cq);
     }
-    resultsEl.scrollTop = 0;
+    resultsEl.scrollTop = resultsEl.scrollLeft = 0;
     syncActiveCard(pageNum);
   }
 
@@ -630,7 +639,7 @@
     renderPageList(allPages.length ? allPages : [], null);
   }
   function stateMsg(ico, h, p) {
-    return '<div class="state-msg"><div class="ico" style="font-size:34px">' + ico + "</div><h3>" + h + "</h3><p>" + p + "</p></div>";
+    return '<div class="state-msg"><div class="ico" aria-hidden="true">' + ico + "</div><h3>" + h + "</h3><p>" + p + "</p></div>";
   }
 
   // ===================== hidden tutor chat (streaming markdown notes) ======
@@ -814,7 +823,7 @@
       t.title = f.name + (f.truncated ? " (gekürzt)" : "");
       const label = document.createElement("span");
       label.className = "att-file-name";
-      label.textContent = "📄 " + f.name;            // textContent → no HTML injection from filename
+      label.textContent = f.name;                    // textContent → no HTML injection from filename
       const x = document.createElement("button");
       x.className = "att-x"; x.title = "Entfernen"; x.setAttribute("aria-label", "Entfernen"); x.innerHTML = "&times;";
       x.addEventListener("click", () => { pendingFiles.splice(i, 1); renderAttachments(); });
@@ -1101,7 +1110,7 @@
       // no prior Q/A pairs are sent to the model, and asking wipes the previous
       // exchange from the panel and from memory (a late Gegenprüfung verdict for
       // a wiped answer is dropped silently by elForTurn).
-      const shownQ = q || (files.length ? files.map((f) => "📄 " + f.name).join(", ") : "");
+      const shownQ = q || (files.length ? files.map((f) => f.name).join(", ") : "");
       aiThread = [];
       aiThread.push({ role: "user", content: textPart, q: shownQ, images: imgs.map((im) => im.dataUrl) });
       aiThread.push({ role: "assistant", content: "" });
@@ -1254,15 +1263,15 @@
     bar.className = "nt-codebar nt-actions";
     const cp = document.createElement("button");
     cp.className = "nt-copy-btn nt-copy";
-    cp.textContent = "⧉ Antwort";
+    cp.textContent = "Antwort kopieren";
     cp.title = "Ganze Antwort kopieren";
-    cp.addEventListener("click", () => copyToClipboard((turn && turn.content) || el.innerText, cp, "⧉ Antwort"));
+    cp.addEventListener("click", () => copyToClipboard((turn && turn.content) || el.innerText, cp, "Antwort kopieren"));
     bar.appendChild(cp);
     el.appendChild(bar);
   }
 
   // Lightweight SQL syntax coloring for rendered ```sql blocks (display only —
-  // the Run/Copy buttons still read the raw textContent). Tokenize → escape →
+  // the copy button still reads the raw textContent). Tokenize → escape →
   // wrap, so no model output ever reaches the DOM unescaped.
   const SQL_KW = new Set((
     "select from where group by having order limit offset join inner left right outer full cross natural on using as " +
@@ -1331,14 +1340,14 @@
       if (/^\s*\|.*\|\s*$/.test(line) && i + 1 < lines.length && /-/.test(lines[i + 1]) && /^[\s|:-]+$/.test(lines[i + 1])) {
         flushPara(); closeList();
         const splitRow = (l) => l.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
-        let tbl = '<table class="nt-table"><thead><tr>' + splitRow(line).map((c) => "<th>" + inline(c) + "</th>").join("") + "</tr></thead><tbody>";
+        let tbl = '<div class="nt-tablewrap"><table class="nt-table"><thead><tr>' + splitRow(line).map((c) => "<th>" + inline(c) + "</th>").join("") + "</tr></thead><tbody>";
         i += 2;
         while (i < lines.length && lines[i].indexOf("|") >= 0 && /\S/.test(lines[i])) {
           tbl += "<tr>" + splitRow(lines[i]).map((c) => "<td>" + inline(c) + "</td>").join("") + "</tr>";
           i++;
         }
         i--;
-        html += tbl + "</tbody></table>";
+        html += tbl + "</tbody></table></div>";
         continue;
       }
       if (/^\s*([-*_])\s*(?:\1\s*){2,}$/.test(line)) { flushPara(); closeList(); html += "<hr>"; continue; }
@@ -1416,16 +1425,21 @@
       bar.className = "nt-codebar";
       const copyBtn = document.createElement("button");
       copyBtn.className = "nt-copy-btn nt-copy";
-      copyBtn.textContent = "⧉ Kopieren";
+      copyBtn.textContent = "Kopieren";
       copyBtn.title = "Code in die Zwischenablage kopieren";
-      copyBtn.addEventListener("click", () => copyToClipboard(code.textContent, copyBtn, "⧉ Kopieren"));
+      copyBtn.addEventListener("click", () => copyToClipboard(code.textContent, copyBtn, "Kopieren"));
       bar.appendChild(copyBtn);
-      pre.parentNode.insertBefore(bar, pre.nextSibling);
+      const lang = pre.className.match(/lang-(\S+)/);
+      bar.dataset.lang = lang ? lang[1].toUpperCase() : "Code";
+      const wrap = document.createElement("div"); // header strip + code as one block (style.css)
+      wrap.className = "nt-codewrap";
+      pre.parentNode.insertBefore(wrap, pre);
+      wrap.append(pre, bar);
     });
   }
-  // copy text to the clipboard with a graceful fallback; flashes "✓ Kopiert" on the button
+  // copy text to the clipboard with a graceful fallback; flashes "Kopiert" on the button
   function copyToClipboard(text, btn, label) {
-    const ok = () => { if (btn) { btn.textContent = "✓ Kopiert"; setTimeout(() => { btn.textContent = label; }, 1200); } };
+    const ok = () => { if (btn) { btn.textContent = "Kopiert"; btn.classList.add("copied"); setTimeout(() => { btn.textContent = label; btn.classList.remove("copied"); }, 1200); } };
     const fallback = () => {
       try {
         const ta = document.createElement("textarea");
@@ -1547,6 +1561,7 @@
 
     prevBtn.addEventListener("click", () => goToPage(pageNum - 1));
     nextBtn.addEventListener("click", () => goToPage(pageNum + 1));
+    pageInput.addEventListener("focus", () => pageInput.select()); // click, type a number, Enter
     pageInput.addEventListener("change", () => goToPage(parseInt(pageInput.value, 10) || 1));
     pageInput.addEventListener("keydown", (e) => { if (e.key === "Enter") goToPage(parseInt(pageInput.value, 10) || 1); });
     lectureSelect.addEventListener("change", () => { const v = parseInt(lectureSelect.value, 10); if (v) goToPage(v); });
@@ -1554,7 +1569,7 @@
     const centerZoom = (f) => { const r = canvasScroll.getBoundingClientRect(); zoomAt(f, r.left + r.width / 2, r.top + r.height / 2); };
     zoomInBtn.addEventListener("click", () => centerZoom(1.2));
     zoomOutBtn.addEventListener("click", () => centerZoom(1 / 1.2));
-    fitBtn.addEventListener("click", () => { manualZoom = false; renderMain(pageNum); });
+    fitBtn.addEventListener("click", () => { manualZoom = false; fitBtn.classList.add("on"); renderMain(pageNum); });
     // Ctrl+wheel (and trackpad pinch) zooms the slide, anchored at the cursor
     canvasScroll.addEventListener("wheel", (e) => {
       if (!e.ctrlKey && !e.metaKey) return;
@@ -1621,7 +1636,7 @@
     viewerError.hidden = false;
     viewerError.innerHTML =
       "<h3>Start the local server first</h3><p>Run <code>start.bat</code> in the project folder, then open <code>http://localhost:8000</code>.</p>";
-    resultsEl.innerHTML = stateMsg("🌐", "Server required", "Open via <code>http://localhost:8000</code>, not by double-clicking the file.");
+    resultsEl.innerHTML = stateMsg("!", "Server required", "Open via <code>http://localhost:8000</code>, not by double-clicking the file.");
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);

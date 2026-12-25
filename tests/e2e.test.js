@@ -192,7 +192,17 @@ const cmd = async (page, c) => { await page.fill("#q", c); await page.press("#q"
     await page.waitForTimeout(800);
     const mainHl = await page.$$eval("#hlLayer .hl-box", (a) => a.length);
     check("clicking a result opens it with highlights on the main viewer", mainHl > 0, mainHl + " boxes on slide " + (await page.inputValue("#pageInput")));
+    check("highlights blend behind the letters instead of washing them out", await page.$eval("#hlLayer", (el) => getComputedStyle(el).mixBlendMode) === "multiply");
     await page.screenshot({ path: path.join(SHOTS, "1-search.png") });
+    for (let i = 0; i < 3; i++) { await page.click("#zoomInBtn"); await page.waitForTimeout(250); }
+    check("a zoomed slide can be scrolled to its left edge", await page.evaluate(() => {
+      const scroller = document.getElementById("canvasScroll");
+      scroller.scrollLeft = 0;
+      return scroller.scrollWidth > scroller.clientWidth &&
+        document.getElementById("pageWrap").getBoundingClientRect().left >= scroller.getBoundingClientRect().left;
+    }));
+    await page.click("#fitBtn");
+    await page.waitForFunction(() => { const s = document.getElementById("canvasScroll"); return s.scrollWidth <= s.clientWidth; });
 
     // 3. Retired SQL commands do not open tools or make requests.
     await cmd(page, ":sql");

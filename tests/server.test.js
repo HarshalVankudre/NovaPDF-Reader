@@ -110,7 +110,7 @@ async function request(pathname, init) {
     assert.strictEqual(prefs.headers.get("cache-control"), "no-store");
     const choices = await prefs.json();
     assert.deepStrictEqual(Object.keys(choices).sort(), ["defaultEffort", "defaultModel", "models"]);
-    assert.strictEqual(choices.defaultModel, "claude-fable-5");
+    assert.strictEqual(choices.defaultModel, "claude-haiku-5-5");
     assert.strictEqual(choices.defaultEffort, "high");
     assert.deepStrictEqual(Object.keys(choices.models[0]).sort(), ["efforts", "id", "label", "maxTokens"], "preferences expose only model metadata");
     assert.strictEqual((await request("/prefs", { method: "POST" })).status, 405);
@@ -124,7 +124,7 @@ async function request(pathname, init) {
       }),
     });
     assert.strictEqual(textRoute.status, 400, "text requests should validate a usable key before streaming");
-    assert.match((await textRoute.json()).error || "", /Claude Fable 5.*ANTHROPIC_API_KEY/i);
+    assert.match((await textRoute.json()).error || "", /Claude Haiku 5\.5.*ANTHROPIC_API_KEY/i);
 
     const imageRoute = await request("/q", {
       method: "POST",
@@ -134,7 +134,7 @@ async function request(pathname, init) {
       }),
     });
     assert.strictEqual(imageRoute.status, 400, "image requests should validate the key before streaming");
-    assert.match((await imageRoute.json()).error || "", /Claude Fable 5.*ANTHROPIC_API_KEY/i);
+    assert.match((await imageRoute.json()).error || "", /Claude Haiku 5\.5.*ANTHROPIC_API_KEY/i);
 
     for (const endpoint of ["status", "schema", "query", "import", "filestatus", "file"]) {
       assert.strictEqual((await request("/sql/" + endpoint)).status, 404, "the retired SQL endpoint must be absent: " + endpoint);

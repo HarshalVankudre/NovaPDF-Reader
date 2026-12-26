@@ -44,7 +44,7 @@ const err = (status, name) => Object.assign(new Error("boom " + status), { statu
       },
     });
     await streamWithFallback(PAYLOAD, fakeRes(), { ...BASE, stream: async (provider, key, messages, write) => {
-      assert.strictEqual(provider.model, "claude-fable-5", "per-request choices must not mutate the server default");
+      assert.strictEqual(provider.model, "claude-haiku-5-5", "per-request choices must not mutate the server default");
       write("default");
     } });
   }

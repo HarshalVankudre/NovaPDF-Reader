@@ -2,6 +2,6 @@
   "_comment": "Copy this file to serve.config.json and fill in what you have. Prefer the ANTHROPIC_API_KEY environment variable, or a local .env/.env.txt entry. Restart the server after changing anything here.",
   "anthropicApiKey": "sk-ant-...",
   "models": {
-    "opus": "claude-fable-5"
+    "opus": "claude-haiku-5-5"
   }
 }

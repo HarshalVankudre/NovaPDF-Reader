@@ -201,7 +201,7 @@ async function askAnthropic(p, key, system, user) {
   const client = new Anthropic({ apiKey: key });
   const msg = await client.messages.create({
     model: p.model,
-    // Fable 5 always thinks and thinking counts toward max_tokens — 1024 could
+    // The model thinks by default and thinking counts toward max_tokens — 1024 could
     // be eaten by reasoning alone, truncating the visible JSON answer.
     max_tokens: 4096,
     system,
@@ -319,7 +319,8 @@ const REASONING_EFFORT = "high";    // default adaptive-thinking depth: low | me
 // Fable 5's safety classifiers can (rarely) decline a request with
 // stop_reason "refusal" instead of an HTTP error. The server-side fallback
 // re-runs the same request on Opus 4.8 inside the same call, so the tutor
-// still answers. Only wired up for Fable/Mythos models — an Opus model set
+// still answers. Only wired up for Fable/Mythos models — the default (Haiku 5.5)
+// has no server-side fallback and rejects a fallback list, and an Opus model set
 // via the models.opus config override streams plain, without the beta.
 const FABLE_FALLBACK_MODEL = "claude-opus-4-8";
 const FABLE_FALLBACK_BETA = "server-side-fallback-2026-06-01";
